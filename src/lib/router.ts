@@ -24,12 +24,25 @@ export function navigate(to: string) {
     if (url.hash) scrollToHash(url.hash);
     return;
   }
-  window.history.pushState(null, '', url.pathname + url.search + url.hash);
-  window.dispatchEvent(new Event(NAV));
-  // wait for the new page to render, then scroll
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => (url.hash ? scrollToHash(url.hash) : jumpTop())),
-  );
+  const swap = () =>
+    new Promise<void>((done) => {
+      window.history.pushState(null, '', url.pathname + url.search + url.hash);
+      window.dispatchEvent(new Event(NAV));
+      // wait for the new page to render, then put it at the right place before it fades in
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (url.hash) scrollToHash(url.hash, true);
+          else jumpTop();
+          done();
+        }),
+      );
+    });
+
+  // Cross-fade between pages where the browser supports it (CSS in index.css); otherwise just swap.
+  const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (doc.startViewTransition && !reduce) doc.startViewTransition(swap);
+  else void swap();
 }
 
 function jumpTop() {
@@ -38,12 +51,13 @@ function jumpTop() {
   else window.scrollTo(0, 0);
 }
 
-export function scrollToHash(hash: string) {
+/** Scroll to an in-page anchor. `immediate` jumps (used when arriving from another page). */
+export function scrollToHash(hash: string, immediate = false) {
   const el = document.querySelector(hash);
   if (!el) return;
   const lenis = getLenis();
-  if (lenis) lenis.scrollTo(el as HTMLElement, { offset: -8, force: true });
-  else el.scrollIntoView({ behavior: 'smooth' });
+  if (lenis) lenis.scrollTo(el as HTMLElement, { offset: -8, force: true, immediate });
+  else el.scrollIntoView({ behavior: immediate ? 'auto' : 'smooth' });
 }
 
 /** Intercept clicks on internal <a href="/..."> links anywhere on the page. */

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { AWARDS, CERTIFICATES, EDUCATION, EXPERIENCE, LAB, NOW, PROFILE, SKILLS, WORK, type Project } from '../data';
+import { AWARDS, CERTIFICATES, COMMUNITY, EDUCATION, EXPERIENCE, NOW, PROFILE, SKILLS, WORK, type Project } from '../data';
 import { foundSecrets, SECRETS } from '../lib/bus';
 import { copyEmail } from '../lib/commands';
 import { openResume } from '../lib/docs';
@@ -253,13 +253,13 @@ const iconFor = (p: Project): IconName => {
 };
 
 function Chest({ close }: { close: () => void }) {
-  const items = [...WORK, ...LAB];
+  const items = WORK;
   const { bind, view, floating, setTip } = useTip();
   const [picked, setPicked] = useState<Project | null>(null);
   const open = (p: Project) => {
     sfx('select');
     if (p.slug) navigate(`/work/${p.slug}`);
-    else window.open(p.live ?? p.repo, '_blank', 'noopener');
+    else if (p.live ?? p.repo) window.open(p.live ?? p.repo, '_blank', 'noopener');
   };
   const tipFor = (p: Project) => ({
     title: `${p.name}`,
@@ -313,6 +313,7 @@ function Journey({ close }: { close: () => void }) {
   const steps = [
     ...EDUCATION.map((e) => ({ when: e.period, title: e.school, sub: e.what, points: [] as string[] })),
     ...EXPERIENCE.map((e) => ({ when: e.period, title: e.org, sub: e.role, points: e.points.filter((p) => !hide(p)) })),
+    ...COMMUNITY.filter((c) => c.period).map((c) => ({ when: c.period!, title: c.org, sub: c.role, points: [c.note] })),
   ].sort((a, b) => start(a.when) - start(b.when));
   return (
     <BookScreen

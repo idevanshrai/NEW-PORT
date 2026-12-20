@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CERTIFICATES, EXPERIENCE, LAB, NOW, PROFILE, WORK } from '../data';
+import { CERTIFICATES, EXPERIENCE, NOW, PROFILE, WORK } from '../data';
 import { POSTS } from '../content/writing';
 import { emit, findSecret, foundSecrets, on, SECRETS, track } from '../lib/bus';
 import { copyEmail } from '../lib/commands';
@@ -12,7 +12,7 @@ import { openResume } from '../lib/docs';
 type Line = { id: number; node: ReactNode };
 let seq = 0;
 
-const SECTIONS = ['about', 'experience', 'work', 'lab', 'now', 'certificates', 'github', 'contact'];
+const SECTIONS = ['about', 'work', 'experience', 'skills', 'community', 'certificates', 'contact'];
 const COMMANDS = [
   'help', 'whoami', 'neofetch', 'ls', 'cd', 'cat', 'projects', 'open', 'experience', 'now', 'certs',
   'resume', 'email', 'contact', 'github', 'linkedin', 'theme', 'cube', 'secrets', 'history', 'date',
@@ -138,11 +138,11 @@ export const Terminal = () => {
             <span className="text-paper">devansh</span>@<span className="text-paper">portfolio</span>
             {'\n'}
             <span className="text-lime">{`  █ ▀▀▀▀▀ █  `}</span>-----------------{'\n'}
-            <span className="text-lime">{`  █ █▀▀▀█ █  `}</span>OS: VIT B.Tech CSE (AI/ML) ’27{'\n'}
-            <span className="text-lime">{`  █ █▄▄▄█ █  `}</span>Host: IBM India Software Labs{'\n'}
-            <span className="text-lime">{`  █▄▄▄▄▄▄▄█  `}</span>Shell: Python · Swift · TypeScript{'\n'}
+            <span className="text-lime">{`  █ █▀▀▀█ █  `}</span>OS: VIT B.Tech CS (AI) ’27{'\n'}
+            <span className="text-lime">{`  █ █▄▄▄█ █  `}</span>Host: Lucknow, India{'\n'}
+            <span className="text-lime">{`  █▄▄▄▄▄▄▄█  `}</span>Shell: Python · TypeScript · C++{'\n'}
             <span className="text-lime">{`             `}</span>Uptime: robots since 2019{'\n'}
-            <span className="text-lime">{`             `}</span>Projects: {WORK.length + LAB.length} shown, 50+ on GitHub{'\n'}
+            <span className="text-lime">{`             `}</span>Projects: {WORK.length} featured, more on GitHub{'\n'}
             <span className="text-lime">{`             `}</span>Secrets: {found}/{Object.keys(SECRETS).length}
           </pre>,
         );
@@ -181,20 +181,14 @@ export const Terminal = () => {
             </span>,
           ),
         );
-        print(<span className="text-mute">Lab:</span>);
-        LAB.forEach((w) => print(<span>{w.name} <span className="text-mute">— {w.blurb}</span></span>));
         print(<span className="text-mute">Type `open &lt;name&gt;`.</span>);
         break;
       case 'open': {
         const q = slugOf(arg);
         const w = WORK.find((x) => slugOf(x.name).includes(q) || x.slug === q);
-        const l = LAB.find((x) => slugOf(x.name).includes(q));
         if (!q) print('open what? try `projects`');
-        else if (w?.slug) goto(`/work/${w.slug}`);
-        else if (l) {
-          window.open(l.live ?? l.repo, '_blank', 'noopener');
-          print(`Opening ${l.name}…`);
-        } else print(`open: couldn’t find “${arg}”`);
+        else if (w) goto(`/work/${w.slug}`);
+        else print(`open: couldn’t find “${arg}”`);
         break;
       }
       case 'experience':

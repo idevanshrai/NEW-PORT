@@ -27,3 +27,6 @@ dist-ssr
 
 # Files the Claude desktop app saves into the project
 Claude outputs/
+
+# local scratch / archives
+_incoming/

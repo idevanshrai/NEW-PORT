@@ -1,17 +1,14 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
-import { Splash } from './components/Splash';
 import { Nav } from './components/Nav';
 import { Hero } from './components/Hero';
 import { About } from './components/About';
 import { Experience } from './components/Experience';
 import { Work } from './components/Work';
-import { Lab } from './components/Lab';
-import { Certificates } from './components/Certificates';
-import { Now } from './components/Now';
-import { GitHubActivity } from './components/GitHubActivity';
 import { WritingPreview } from './components/WritingPreview';
 import { Contact } from './components/Contact';
+import { Skills } from './components/Skills';
+import { Community } from './components/Community';
 import { SmoothScroll } from './components/SmoothScroll';
 import { ResumeViewer } from './components/ResumeViewer';
 import { CommandPalette } from './components/CommandPalette';
@@ -51,17 +48,17 @@ function useIdleMount() {
   return ready;
 }
 
+// Who I am → what I built → where I've worked → what I use → beyond code — then contact (footer).
+// About sits before Work but is kept short, so the projects are one scroll away.
 const Home = () => (
   <>
     <Hero />
     <About />
-    <Experience />
     <Work />
-    <Lab />
-    <Certificates />
-    <Now />
-    <GitHubActivity />
-    <WritingPreview />
+    <Experience />
+    <Skills />
+    <Community />
+    {POSTS.length > 0 && <WritingPreview />}
   </>
 );
 
@@ -83,6 +80,13 @@ export default function App() {
   const { page, scene } = route(path);
 
   useEffect(() => installLinkInterceptor(), []);
+  // Fetch the case-study page code while the browser is idle, so opening one is instant.
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    const load = () => void import('./pages/CaseStudyPage');
+    if (w.requestIdleCallback) w.requestIdleCallback(load);
+    else setTimeout(load, 1500);
+  }, []);
 
   if (path.replace(/\/+$/, '') === '/play')
     return (
@@ -100,13 +104,11 @@ export default function App() {
     <>
       <Analytics />
       <SmoothScroll />
-      <Splash />
       <ResumeViewer />
       <CommandPalette />
       <Terminal />
       <Toasts />
       <EasterEggs />
-      <div className="grain" aria-hidden />
 
       {ready && scene && (
         <Suspense fallback={null}>

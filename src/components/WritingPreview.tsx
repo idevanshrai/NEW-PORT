@@ -1,20 +1,17 @@
 import { fmtDate, POSTS } from '../content/writing';
+import { SectionHead } from './SectionHead';
 
 /** Latest posts on the home page. Renders nothing until something is published. */
 export const WritingPreview = () => {
   if (!POSTS.length) return null;
   return (
     <section id="writing" className="relative px-5 py-28 md:px-10 md:py-40">
-      <div className="mx-auto max-w-page lg:pr-[22vw]">
-        <div className="grid gap-10 md:grid-cols-12">
-          <div className="flex items-end justify-between gap-6 md:col-span-12">
-            <h2 className="display text-6xl text-paper md:text-[8vw]">
-              Notes
-            </h2>
-            <a href="/writing" className="label link-underline mb-2 text-paper">
-              All posts →
-            </a>
-          </div>
+      <div className="mx-auto max-w-page">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <SectionHead n="—" label="Writing" word="Field" italic="notes" />
+          <a href="/writing" className="label link-underline mb-2 text-paper">
+            All posts →
+          </a>
         </div>
         <ul className="mt-16 border-b border-line">
           {POSTS.slice(0, 3).map((p) => (

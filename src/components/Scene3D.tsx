@@ -5,22 +5,13 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { findSecret, on, toast, track } from '../lib/bus';
 
 /**
- * Scroll-driven scene: 27 blocks that re-arrange themselves as you move
- * through the page. Each page section (by id) owns one "formation"; between
- * two section centres the blocks interpolate from one formation to the next.
+ * The hero's Rubik's cube: 27 blocks that keep scrambling themselves, layer by
+ * layer. It lives in the #hero-stage box between "Devansh" and "Rai", fades out
+ * as the hero scrolls away and stops rendering once it's gone.
  *
- *  hero        → a 3×3×3 Rubik's cube that keeps scrambling itself, layer by layer
- *  about       → it breaks apart into a loose cloud
- *  experience  → the pieces stack into a tall column (a timeline)
- *  work        → three 3×3 tiles, one per featured project
- *  lab         → a wide, shallow wall of small pieces
- *  github      → a bar chart, like the contribution graph beside it
- *  contact     → back together (still twisting), with the lime block pushed out toward you
- *
- * On top of that:
- *  - the pieces fly outward on a curved path mid-transition and tumble as they go
- *  - scrolling fast blows the whole thing apart; it springs back when you stop
+ *  - click it to scramble; the command menu / terminal can solve it
  *  - on desktop the pieces duck away from your cursor
+ *  - the 404 page uses the other formation: a cube that's fallen apart
  */
 
 const N = 27;
@@ -268,7 +259,7 @@ function buildFormations(): Formation[] {
 }
 
 // Per-section placement of the whole group. On desktop the content of the
-// middle sections leaves the right ~22% of the screen free (lg:pr-[22vw]);
+// middle sections used to leave a gutter for it; on home only the hero entry is used now;
 // the blocks live in that gutter so they never sit on top of text.
 //                  top   about  exp   work  lab   github contact
 // X is a fraction of the visible half-width (1 = right edge), so it works on any screen shape.
@@ -278,16 +269,13 @@ const GROUP_S =     [1.0,  0.6,  0.8,  0.75, 0.85, 0.8,   1.0];
 // Rough world-space width of each formation at scale 1 — used to shrink it into the gutter.
 const FORM_W =      [3.4,  4.4,  2.4,  2.8,  2.2,  2.2,   3.4];
 const GROUP_ROT_Y = [0.6,  0.2,  0.0,  0.3, -0.3, -0.7,   0.8];
-// Phones: no free gutter, so the blocks fade right down between hero and contact.
-const MOBILE_OPACITY = [1, 0, 0, 0, 0, 0, 0.18];
-// Tablets / small laptops (768–1023px): the text uses the full width there (the
-// gutter starts at lg), so the blocks fade out in the middle sections too.
-const TABLET_OPACITY = [1, 0, 0, 0, 0, 0, 1];
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 const PAPER = new THREE.Color('#d8d6cc');
 const LIME = new THREE.Color('#c8ff2e');
+const GRAPHITE = new THREE.Color('#5c5b54');
+const LIME_LIGHT = new THREE.Color('#5fb000');
 const PARTY = ['#c8ff2e', '#ff4fd8', '#7b61ff', '#29d3ff', '#ffb000', '#d8d6cc'].map((c) => new THREE.Color(c));
 
 export type SceneMode = 'home' | 'broken';
@@ -336,52 +324,10 @@ function usePointer() {
   return p;
 }
 
-function useSectionProgress() {
-  const state = useRef({ index: 0, t: 0 });
-  useEffect(() => {
-    let centres: number[] = [];
-    const measure = () => {
-      centres = SECTIONS.map((id) => {
-        const el = document.getElementById(id);
-        if (!el) return NaN;
-        const r = el.getBoundingClientRect();
-        const centre = r.top + window.scrollY + r.height / 2;
-        // the last sections can't scroll to the middle of the screen — clamp so they still finish
-        const maxCentre = document.documentElement.scrollHeight - window.innerHeight / 2 - 1;
-        return Math.min(centre, maxCentre);
-      });
-    };
-    const update = () => {
-      if (!centres.length) measure();
-      const c = window.scrollY + window.innerHeight / 2;
-      let i = 0;
-      while (i < centres.length - 1 && c > centres[i + 1]) i++;
-      const a = centres[i];
-      const b = centres[i + 1] ?? a;
-      const t = b > a ? Math.min(1, Math.max(0, (c - a) / (b - a))) : 0;
-      state.current = { index: i, t: c < a ? 0 : t };
-    };
-    measure();
-    update();
-    const ro = new ResizeObserver(() => {
-      measure();
-      update();
-    });
-    ro.observe(document.body);
-    window.addEventListener('scroll', update, { passive: true });
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('scroll', update);
-    };
-  }, []);
-  return state;
-}
-
 function Blocks({ still, mode }: { still: boolean; mode: SceneMode }) {
   const mesh = useRef<THREE.InstancedMesh>(null!);
   const group = useRef<THREE.Group>(null!);
   const formations = useMemo(() => buildFormations(), []);
-  const progress = useSectionProgress();
   const { size, camera, viewport } = useThree();
   const pointer = usePointer();
   const [rubik] = useState(() => new Rubik());
@@ -439,7 +385,6 @@ function Blocks({ still, mode }: { still: boolean; mode: SceneMode }) {
   }, [rubik, mode]);
   const scroll = useRef({ y: 0, v: 0, burst: 0 });
   const narrow = size.width < 768;
-  const tablet = !narrow && size.width < 1024;
   const stageRef = useRef<HTMLElement | null>(null);
   const started = useRef(false);
 
@@ -465,14 +410,20 @@ function Blocks({ still, mode }: { still: boolean; mode: SceneMode }) {
     })),
   );
 
+  // light theme: graphite blocks + deep green corner, so the cube doesn't wash out on paper
   useEffect(() => {
-    for (let i = 0; i < N; i++) mesh.current.setColorAt(i, i === ACCENT ? LIME : PAPER);
-    mesh.current.instanceColor!.needsUpdate = true;
+    const paint = (light: boolean) => {
+      for (let i = 0; i < N; i++) mesh.current.setColorAt(i, i === ACCENT ? (light ? LIME_LIGHT : LIME) : light ? GRAPHITE : PAPER);
+      mesh.current.instanceColor!.needsUpdate = true;
+    };
+    paint(document.documentElement.dataset.theme === 'light');
+    return on('dr:theme', (t) => paint(t === 'light'));
   }, []);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 1 / 20);
-    const { index, t } = mode === 'broken' ? { index: fx.current.fixed ? 0 : 1, t: 0 } : still ? { index: 0, t: 0 } : progress.current;
+    // home: the cube stays a cube and lives in the hero only (no per-section morphing)
+    const { index, t } = mode === 'broken' ? { index: fx.current.fixed ? 0 : 1, t: 0 } : { index: 0, t: 0 };
     const A = formations[index];
     const B = formations[Math.min(index + 1, formations.length - 1)];
     const k = smooth(t);
@@ -498,7 +449,8 @@ function Blocks({ still, mode }: { still: boolean; mode: SceneMode }) {
       : exploding
         ? 1.6
         : Math.min(0.85, Math.max(0, (Math.abs(sc.v) - 1800) / 4000));
-    sc.burst += (targetBurst - sc.burst) * (1 - Math.exp(-dt * (targetBurst > sc.burst ? 12 : 3)));
+    if (mode === 'home') sc.burst = 0;
+    else sc.burst += (targetBurst - sc.burst) * (1 - Math.exp(-dt * (targetBurst > sc.burst ? 12 : 3)));
 
     // ── Rubik moves run whenever the cube is (partly) on screen; faster while you scroll
     const cubeWeight = index === 0 ? 1 - k : index === SECTIONS.length - 2 ? k : index === SECTIONS.length - 1 ? 1 : 0;
@@ -512,7 +464,8 @@ function Blocks({ still, mode }: { still: boolean; mode: SceneMode }) {
       mesh.current.instanceColor!.needsUpdate = true;
     } else if (!partying && fx.current.lastColor > 0) {
       fx.current.lastColor = 0;
-      for (let i = 0; i < N; i++) mesh.current.setColorAt(i, i === ACCENT ? LIME : PAPER);
+      const light = document.documentElement.dataset.theme === 'light';
+      for (let i = 0; i < N; i++) mesh.current.setColorAt(i, i === ACCENT ? (light ? LIME_LIGHT : LIME) : light ? GRAPHITE : PAPER);
       mesh.current.instanceColor!.needsUpdate = true;
     }
 
@@ -648,7 +601,8 @@ function Blocks({ still, mode }: { still: boolean; mode: SceneMode }) {
     g.rotation.y += (targetY - g.rotation.y) * damp;
     g.rotation.x += (targetX - g.rotation.x) * damp;
     const mat = mesh.current.material as THREE.MeshStandardMaterial;
-    const op = mode === 'broken' ? 1 : narrow ? mix(MOBILE_OPACITY) : tablet ? mix(TABLET_OPACITY) : 1;
+    const heroFade = Math.min(1, Math.max(0, 1 - window.scrollY / (size.height * 0.75)));
+    const op = mode === 'broken' ? 1 : heroFade;
     mat.opacity += (op - mat.opacity) * damp;
     mat.depthWrite = mat.opacity > 0.95;
   });
@@ -668,12 +622,12 @@ export default function Scene3D({ mode = 'home' }: { mode?: SceneMode }) {
   // so the cube would float over every section. Show it only on the hero (and the 404).
   const [pastHero, setPastHero] = useState(false);
   useEffect(() => {
-    if (!still || mode !== 'home') return;
-    const onScroll = () => setPastHero(window.scrollY > window.innerHeight * 0.6);
+    if (mode !== 'home') return;
+    const onScroll = () => setPastHero(window.scrollY > window.innerHeight * 0.8);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [still, mode]);
+  }, [mode]);
 
   return (
     <div
@@ -684,7 +638,7 @@ export default function Scene3D({ mode = 'home' }: { mode?: SceneMode }) {
         dpr={[1, 1.75]}
         camera={{ position: [0, 0, 14], fov: 35 }}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-        frameloop={still ? 'demand' : 'always'}
+        frameloop={still || pastHero ? 'demand' : 'always'}
       >
         <hemisphereLight args={['#f4f2ea', '#1a1a17', 0.9]} />
         <directionalLight position={[6, 8, 6]} intensity={2.4} />

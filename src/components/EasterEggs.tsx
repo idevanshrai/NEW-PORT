@@ -11,7 +11,7 @@ export const EasterEggs = () => {
     let k = 0;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       k = key === KONAMI[k] ? k + 1 : key === KONAMI[0] ? 1 : 0;
       if (k === KONAMI.length) {
@@ -20,7 +20,16 @@ export const EasterEggs = () => {
         findSecret('konami');
       }
       // P → play mode (only on the main site, not while typing)
-      if (key === 'p' && !e.metaKey && !e.ctrlKey && window.location.pathname !== '/play') navigate('/play');
+      // (not with modifiers, and not while a dialog — palette, terminal, résumé — is open)
+      if (
+        key === 'p' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !document.querySelector('[role="dialog"], [aria-modal="true"]') &&
+        window.location.pathname !== '/play'
+      )
+        navigate('/play');
       // "?" → a nudge towards the fun stuff
       if (e.key === '?') toast('Try ⌘K for the command menu, or ` for the terminal.');
     };

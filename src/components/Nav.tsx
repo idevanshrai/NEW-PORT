@@ -6,12 +6,13 @@ import { lockScroll } from '../lib/lenis';
 import { emit, on } from '../lib/bus';
 import { getTheme, toggleTheme, type Theme } from '../lib/theme';
 import { POSTS } from '../content/writing';
+import { usePath } from '../lib/router';
 
 const LINKS = [
   { href: '/#about', label: 'About' },
-  { href: '/#experience', label: 'Experience' },
   { href: '/#work', label: 'Work' },
-  { href: '/#lab', label: 'Lab' },
+  { href: '/#experience', label: 'Experience' },
+  { href: '/#skills', label: 'Skills' },
   ...(POSTS.length ? [{ href: '/writing', label: 'Writing' }] : []),
   { href: '/#contact', label: 'Contact' },
 ];
@@ -129,16 +130,7 @@ const MobileMenu = ({ open, onClose }: { open: boolean; onClose: () => void }) =
               <a href="/play" onClick={onClose} className="block border border-lime px-5 py-4 text-center text-lime">
                 ▶ Play mode
               </a>
-              <div className="flex items-center justify-between text-mute">
-                <button
-                  onClick={() => {
-                    onClose();
-                    setTimeout(() => emit('dr:terminal', 'open'), 300);
-                  }}
-                  className="text-paper"
-                >
-                  ❯ Open terminal
-                </button>
+              <div className="flex items-center justify-end text-mute">
                 <span className="flex items-center gap-2">
                   Theme <ThemeButton />
                 </span>
@@ -164,12 +156,16 @@ export const Nav = () => {
   const [solid, setSolid] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [menu, setMenu] = useState(false);
+  // On the home page the hero has its own Résumé button, so the nav's copy waits until the hero is scrolled past.
+  const home = (usePath().replace(/\/+$/, '') || '/') === '/';
+  const [pastHero, setPastHero] = useState(false);
 
   useEffect(() => {
     let last = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY;
       setSolid(y > 40);
+      setPastHero(y > window.innerHeight * 0.75);
       if (Math.abs(y - last) > 6) {
         setHidden(y > last && y > 400);
         last = y;
@@ -192,7 +188,7 @@ export const Nav = () => {
         ].join(' ')}
       >
         <nav className="relative mx-auto flex max-w-page items-center justify-between py-4 font-mono text-[12px] uppercase tracking-[0.12em] text-paper">
-          <a href="#top" className="font-semibold">
+          <a href="/" className="font-semibold">
             DR<span className="text-lime">.</span>
           </a>
           <ul className="absolute left-1/2 hidden -translate-x-1/2 gap-8 md:flex">
@@ -216,7 +212,13 @@ export const Nav = () => {
               ▶ Play
             </a>
             <ThemeButton className="hidden md:grid" />
-            <ResumeLink className="link-underline hidden md:inline">Résumé ↗</ResumeLink>
+            {/* inert while hidden, so keyboard and screen-reader users don't land on an invisible link */}
+            <span
+              inert={home && !pastHero}
+              className={`hidden transition-opacity duration-300 md:inline ${home && !pastHero ? 'opacity-0' : 'opacity-100'}`}
+            >
+              <ResumeLink className="link-underline">Résumé ↗</ResumeLink>
+            </span>
             <button
               className="flex items-center gap-3 md:hidden"
               onClick={() => setMenu(true)}
